@@ -1,17 +1,14 @@
-FROM node:20-alpine
+FROM python:3.12-slim
 
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# 1. Сначала манифесты зависимостей — этот слой кэшируется,
-#    пока package*.json не меняются
-COPY package*.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Сначала зависимости — слой кэшируется, пока requirements.txt не меняется
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# 2. Потом исходный код — меняется часто, поэтому в самом конце
-COPY src ./src
+COPY . .
 
-ENV NODE_ENV=production
-EXPOSE 3000
-
-USER node
-CMD ["node", "src/server.js"]
+EXPOSE 8000
+# Миграции -> сид админа -> запуск. Railway подставляет $PORT
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
